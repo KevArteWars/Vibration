@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Vibra</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a1a;
+      color: white;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      padding: 2rem;
+      text-align: center;
+    }
+    .screen.active { display: flex; }
+
+    /* LOBBY */
+    #lobby h1 {
+      font-size: 2.5rem;
+      margin-bottom: 0.3rem;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    #lobby p.subtitle {
+      color: #888;
+      margin-bottom: 2.5rem;
+      font-size: 0.95rem;
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      max-width: 300px;
+      padding: 1rem;
+      border: none;
+      border-radius: 16px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 1rem;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .btn:active { transform: scale(0.96); opacity: 0.85; }
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+    }
+    .btn-secondary {
+      background: rgba(255,255,255,0.1);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    /* JOIN */
+    #join-screen .code-input-wrap {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin: 2rem 0;
+    }
+    #join-screen .code-input-wrap input {
+      width: 55px;
+      height: 65px;
+      text-align: center;
+      font-size: 1.8rem;
+      font-weight: 700;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+      color: white;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    #join-screen .code-input-wrap input:focus { border-color: #667eea; }
+
+    /* WAITING */
+    #waiting-screen .room-code {
+      font-size: 3rem;
+      font-weight: 800;
+      letter-spacing: 12px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin: 1.5rem 0;
+    }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid rgba(255,255,255,0.1);
+      border-top-color: #667eea;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 1.5rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* VIBRATE SCREEN */
+    #vibrate-screen { padding: 0; position: relative; }
+
+    .vibrate-zone {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .vibrate-zone .pulse-ring {
+      position: absolute;
+      width: 200px; height: 200px;
+      border-radius: 50%;
+      border: 2px solid rgba(102, 126, 234, 0.3);
+      animation: pulse-ring 2s ease-out infinite;
+      pointer-events: none;
+    }
+    .vibrate-zone .pulse-ring:nth-child(2) { animation-delay: 0.6s; }
+    .vibrate-zone .pulse-ring:nth-child(3) { animation-delay: 1.2s; }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.5); opacity: 1; }
+      100% { transform: scale(2); opacity: 0; }
+    }
+
+    .vibrate-zone .icon {
+      font-size: 5rem;
+      z-index: 2;
+      transition: transform 0.1s;
+    }
+    .vibrate-zone .hint-text {
+      z-index: 2;
+      color: #666;
+      font-size: 0.85rem;
+      margin-top: 1rem;
+    }
+    .vibrate-zone.pressing .icon { transform: scale(0.85); }
+    .vibrate-zone.pressing {
+      background: radial-gradient(circle, rgba(102,126,234,0.15) 0%, transparent 70%);
+    }
+
+    .vibrate-zone.receiving {
+      background: radial-gradient(circle, rgba(118,75,162,0.3) 0%, transparent 70%);
+      animation: flash-bg 0.15s ease-in-out;
+    }
+    @keyframes flash-bg {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+
+    /* Status & timer bar */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.8rem 1.2rem;
+      font-size: 0.8rem;
+      color: #888;
+    }
+    .top-bar .left { display: flex; align-items: center; gap: 6px; }
+    .top-bar .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+    .top-bar .dot.reconnecting {
+      background: #facc15;
+      animation: blink 1s infinite;
+    }
+    @keyframes blink { 50% { opacity: 0.3; } }
+    .timer { font-variant-numeric: tabular-nums; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: rgba(255,255,255,0.12);
+      backdrop-filter: blur(10px);
+      padding: 0.8rem 1.5rem;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      transition: transform 0.3s ease;
+      z-index: 100;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    .ios-hint {
+      font-size: 0.75rem;
+      color: #555;
+      padding: 0.5rem 1rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOBBY -->
+  <div id="lobby" class="screen active">
+    <h1>Vibra</h1>
+    <p class="subtitle">Touche l'écran. L'autre vibre.</p>
+    <button class="btn btn-primary" id="btn-create">Créer une room</button>
+    <button class="btn btn-secondary" id="btn-join">Rejoindre une room</button>
+  </div>
+
+  <!-- JOIN -->
+  <div id="join-screen" class="screen">
+    <h2>Entrer le code</h2>
+    <div class="code-input-wrap">
+      <input type="tel" maxlength="1" class="code-digit" data-index="0" inputmode="numeric">
+      <input type="tel" maxlength="1" class="code-digit" data-index="1" inputmode="numeric">
+      <input type="tel" maxlength="1" class="code-digit" data-index="2" inputmode="numeric">
+      <input type="tel" maxlength="1" class="code-digit" data-index="3" inputmode="numeric">
+    </div>
+    <button class="btn btn-primary" id="btn-submit-code">Rejoindre</button>
+    <button class="btn btn-secondary" id="btn-back-join">Retour</button>
+  </div>
+
+  <!-- WAITING -->
+  <div id="waiting-screen" class="screen">
+    <div class="spinner"></div>
+    <p>En attente du partenaire...</p>
+    <div class="room-code" id="display-code"></div>
+    <p style="color:#666; font-size:0.85rem;">Partage ce code à l'autre personne</p>
+    <button class="btn btn-secondary" id="btn-back-waiting" style="margin-top:2rem;">Annuler</button>
+  </div>
+
+  <!-- VIBRATE -->
+  <div id="vibrate-screen" class="screen">
+    <div class="top-bar">
+      <div class="left">
+        <span class="dot" id="status-dot"></span>
+        <span>Room <span id="room-label"></span></span>
+      </div>
+      <div class="timer" id="timer">2:30:00</div>
+    </div>
+    <div class="vibrate-zone" id="vibrate-zone">
+      <div class="pulse-ring"></div>
+      <div class="pulse-ring"></div>
+      <div class="pulse-ring"></div>
+      <div class="icon">📳</div>
+      <div class="hint-text">Maintiens appuyé pour faire vibrer</div>
+    </div>
+    <p class="ios-hint" id="ios-hint" style="display:none;">
+      iPhone : un son haptique sera joué (Safari ne supporte pas la vibration native).<br>
+      Monte le volume et garde le mode silencieux désactivé.
+    </p>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Silent audio file to keep iOS audio session alive -->
+  <audio id="silent-audio" loop playsinline>
+    <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=" type="audio/wav">
+  </audio>
+
+  <script>
+    // ---- Utility ----
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => document.querySelectorAll(sel);
+
+    function showScreen(id) {
+      $$('.screen').forEach(s => s.classList.remove('active'));
+      $(`#${id}`).classList.add('active');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, duration = 2500) {
+      const t = $('#toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), duration);
+    }
+
+    // ---- iOS detection ----
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    // ===========================================================
+    //  AUDIO ENGINE (iOS haptic fallback + keeps audio session)
+    // ===========================================================
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      // On iOS, play silent audio to keep the audio session active
+      // This prevents the browser from sleeping the page
+      if (isIOS) {
+        const silent = $('#silent-audio');
+        silent.play().catch(() => {});
+      }
+    }
+
+    // Play a haptic-like buzz sound (iOS fallback)
+    function playBuzz(durationMs = 150) {
+      if (!audioCtx) initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      // Create a rich buzz: low square wave + noise burst
+      const now = audioCtx.currentTime;
+      const dur = durationMs / 1000;
+
+      // Low frequency buzz
+      const osc = audioCtx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = 80;
+
+      // Sub-bass for "thump" feel
+      const osc2 = audioCtx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.value = 40;
+
+      // Gain envelope for punch
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.5, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + dur);
+
+      const gain2 = audioCtx.createGain();
+      gain2.gain.setValueAtTime(0.4, now);
+      gain2.gain.exponentialRampToValueAtTime(0.01, now + dur);
+
+      osc.connect(gain).connect(audioCtx.destination);
+      osc2.connect(gain2).connect(audioCtx.destination);
+
+      osc.start(now);
+      osc.stop(now + dur);
+      osc2.start(now);
+      osc2.stop(now + dur);
+    }
+
+    // Continuous buzz for hold
+    let buzzInterval = null;
+    function startContinuousBuzz() {
+      stopContinuousBuzz();
+      playBuzz(120);
+      buzzInterval = setInterval(() => playBuzz(120), 180);
+    }
+    function stopContinuousBuzz() {
+      if (buzzInterval) { clearInterval(buzzInterval); buzzInterval = null; }
+    }
+
+    // ---- Vibration ----
+    function doVibrate() {
+      if (navigator.vibrate) {
+        navigator.vibrate(150);
+      } else {
+        playBuzz(150);
+      }
+    }
+
+    function startContinuousVibrate() {
+      if (navigator.vibrate) {
+        navigator.vibrate([150, 50, 150, 50, 150, 50, 150, 50, 150]);
+      } else {
+        startContinuousBuzz();
+      }
+    }
+
+    function stopVibrate() {
+      if (navigator.vibrate) navigator.vibrate(0);
+      stopContinuousBuzz();
+    }
+
+    // ===========================================================
+    //  WAKE LOCK — keeps the screen on for 2h30
+    // ===========================================================
+    let wakeLock = null;
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => {
+            // Re-acquire on visibility change
+          });
+        }
+      } catch (e) {
+        console.log('Wake Lock not available:', e);
+      }
+    }
+
+    // Re-acquire wake lock when page becomes visible again
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible' && currentRoom) {
+        await requestWakeLock();
+        // If WS is dead, reconnect
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          reconnectWS();
+        }
+      }
+    });
+
+    // ===========================================================
+    //  SESSION TIMER — 2h30 countdown
+    // ===========================================================
+    const SESSION_DURATION = 2.5 * 60 * 60; // 2h30 in seconds
+    let sessionEnd = null;
+    let timerInterval = null;
+
+    function startTimer() {
+      sessionEnd = Date.now() + SESSION_DURATION * 1000;
+      updateTimer();
+      timerInterval = setInterval(updateTimer, 1000);
+    }
+
+    function updateTimer() {
+      const remaining = Math.max(0, Math.floor((sessionEnd - Date.now()) / 1000));
+      const h = Math.floor(remaining / 3600);
+      const m = Math.floor((remaining % 3600) / 60);
+      const s = remaining % 60;
+      $('#timer').textContent = `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+
+      if (remaining <= 300 && remaining > 0) {
+        $('#timer').style.color = '#facc15';
+      }
+      if (remaining <= 0) {
+        clearInterval(timerInterval);
+        $('#timer').textContent = '0:00:00';
+        $('#timer').style.color = '#ef4444';
+        showToast('Session terminée (2h30)');
+        if (ws) ws.close();
+      }
+    }
+
+    function stopTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+
+    // ===========================================================
+    //  WEBSOCKET with auto-reconnect
+    // ===========================================================
+    let ws = null;
+    let currentRoom = null;
+    let isCreator = false;
+    let reconnectAttempts = 0;
+    const MAX_RECONNECT = 20;
+
+    function connectWS(callback) {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}`);
+
+      ws.onopen = () => {
+        reconnectAttempts = 0;
+        $('#status-dot').classList.remove('reconnecting');
+        if (callback) callback();
+      };
+
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+
+        switch (msg.type) {
+          case 'created':
+            currentRoom = msg.code;
+            isCreator = true;
+            $('#display-code').textContent = msg.code;
+            showScreen('waiting-screen');
+            break;
+
+          case 'paired':
+            currentRoom = msg.code;
+            $('#room-label').textContent = msg.code;
+            showScreen('vibrate-screen');
+            showToast('Connecté ! Appuie sur l\'écran');
+            startTimer();
+            requestWakeLock();
+            initAudio();
+            if (isIOS) $('#ios-hint').style.display = 'block';
+            break;
+
+          case 'vibrate':
+            doVibrate();
+            $('#vibrate-zone').classList.add('receiving');
+            setTimeout(() => $('#vibrate-zone').classList.remove('receiving'), 200);
+            break;
+
+          case 'vibrate_start':
+            startContinuousVibrate();
+            $('#vibrate-zone').classList.add('receiving');
+            break;
+
+          case 'vibrate_stop':
+            stopVibrate();
+            $('#vibrate-zone').classList.remove('receiving');
+            break;
+
+          case 'stop':
+            stopVibrate();
+            $('#vibrate-zone').classList.remove('receiving');
+            break;
+
+          case 'partner_left':
+            showToast('Le partenaire s\'est déconnecté');
+            break;
+
+          case 'partner_rejoined':
+            showToast('Partenaire reconnecté !');
+            break;
+
+          case 'error':
+            showToast(msg.message);
+            break;
+        }
+      };
+
+      ws.onclose = () => {
+        if (currentRoom && sessionEnd && Date.now() < sessionEnd) {
+          $('#status-dot').classList.add('reconnecting');
+          scheduleReconnect();
+        } else if (!currentRoom) {
+          showToast('Déconnecté');
+        }
+      };
+    }
+
+    function scheduleReconnect() {
+      if (reconnectAttempts >= MAX_RECONNECT) {
+        showToast('Impossible de se reconnecter');
+        return;
+      }
+      const delay = Math.min(1000 * Math.pow(1.5, reconnectAttempts), 15000);
+      reconnectAttempts++;
+      setTimeout(() => reconnectWS(), delay);
+    }
+
+    function reconnectWS() {
+      if (!currentRoom) return;
+      connectWS(() => {
+        // Re-join the same room
+        send({ type: 'rejoin', code: currentRoom });
+      });
+    }
+
+    function send(obj) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(obj));
+      }
+    }
+
+    // Keep-alive ping every 25s
+    setInterval(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        send({ type: 'ping' });
+      }
+    }, 25000);
+
+    // ---- Lobby ----
+    $('#btn-create').addEventListener('click', () => {
+      connectWS(() => send({ type: 'create' }));
+    });
+
+    $('#btn-join').addEventListener('click', () => {
+      showScreen('join-screen');
+      setTimeout(() => $$('.code-digit')[0].focus(), 100);
+    });
+
+    // ---- Join screen ----
+    const digits = $$('.code-digit');
+    digits.forEach((input, i) => {
+      input.addEventListener('input', (e) => {
+        const val = e.target.value.replace(/\D/g, '');
+        e.target.value = val;
+        if (val && i < 3) digits[i + 1].focus();
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !e.target.value && i > 0) {
+          digits[i - 1].focus();
+        }
+      });
+    });
+
+    $('#btn-submit-code').addEventListener('click', () => {
+      const code = Array.from(digits).map(d => d.value).join('');
+      if (code.length !== 4) { showToast('Entre un code à 4 chiffres'); return; }
+      connectWS(() => send({ type: 'join', code }));
+    });
+
+    $('#btn-back-join').addEventListener('click', () => {
+      showScreen('lobby');
+      digits.forEach(d => d.value = '');
+    });
+
+    $('#btn-back-waiting').addEventListener('click', () => {
+      currentRoom = null;
+      if (ws) ws.close();
+      showScreen('lobby');
+    });
+
+    // ===========================================================
+    //  VIBRATE ZONE — touch to vibrate the other phone
+    // ===========================================================
+    const zone = $('#vibrate-zone');
+    let pressing = false;
+
+    function startPress(e) {
+      e.preventDefault();
+      if (pressing) return;
+      pressing = true;
+      zone.classList.add('pressing');
+      initAudio();
+      send({ type: 'vibrate_start' });
+    }
+
+    function endPress(e) {
+      e.preventDefault();
+      if (!pressing) return;
+      pressing = false;
+      zone.classList.remove('pressing');
+      send({ type: 'vibrate_stop' });
+    }
+
+    zone.addEventListener('touchstart', startPress, { passive: false });
+    zone.addEventListener('touchend', endPress, { passive: false });
+    zone.addEventListener('touchcancel', endPress, { passive: false });
+    zone.addEventListener('mousedown', startPress);
+    zone.addEventListener('mouseup', endPress);
+    zone.addEventListener('mouseleave', endPress);
+  </script>
+</body>
+</html>

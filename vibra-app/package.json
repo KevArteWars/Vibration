@@ -1,0 +1,16 @@
+{
+  "name": "vibra-app",
+  "version": "1.0.0",
+  "description": "Touche ton écran pour faire vibrer le téléphone de l'autre",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "ws": "^8.16.0",
+    "express": "^4.18.2"
+  }
+}
